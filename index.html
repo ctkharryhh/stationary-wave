@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stationary Wave Simulation</title>
+    <style>
+        :root {
+            --bg: #f8f9fa;
+            --panel: #ffffff;
+            --text: #343a40;
+            --incident: #00a8e8;
+            --reflected: #e63946;
+            --resultant: #fb8500;
+            --string: #212529;
+            --accent: #2a9d8f;
+            --border: #dee2e6;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h2 { margin-bottom: 5px; color: #212529; }
+        p { margin-top: 0; margin-bottom: 20px; color: #6c757d; font-size: 0.9rem; }
+
+        .container {
+            background: var(--panel);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            max-width: 800px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* --- Controls --- */
+        .controls-area {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 15px;
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Mode Switcher */
+        .mode-switch {
+            background: #e9ecef;
+            border-radius: 20px;
+            padding: 4px;
+            display: flex;
+            gap: 5px;
+        }
+        .mode-btn {
+            border: none;
+            background: transparent;
+            padding: 6px 16px;
+            border-radius: 16px;
+            cursor: pointer;
+            font-weight: 600;
+            color: #6c757d;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+        .mode-btn.active {
+            background: #fff;
+            color: var(--accent);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* Buttons & Sliders */
+        button.action-btn {
+            padding: 8px 16px;
+            border: 1px solid #ced4da;
+            background: #fff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            color: #495057;
+            font-family: 'Consolas', monospace;
+            font-size: 0.9rem;
+        }
+        button.action-btn:hover { background: #e9ecef; }
+        
+        #playBtn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            min-width: 90px;
+        }
+        #playBtn.paused { background: #e76f51; }
+
+        .slider-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f1f3f5;
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+        .slider-label { font-size: 0.85rem; font-weight: bold; color: #495057; }
+        input[type=range] { accent-color: var(--accent); cursor: pointer; width: 120px; }
+
+        /* --- Canvas Areas --- */
+        .canvas-container {
+            position: relative;
+            display: none; /* Hidden by default */
+            flex-direction: column;
+            gap: 10px;
+        }
+        .canvas-container.visible { display: flex; }
+
+        .canvas-wrapper { position: relative; }
+        
+        .label {
+            position: absolute;
+            top: 10px; left: 10px;
+            font-size: 0.85rem; font-weight: bold;
+            background: rgba(255,255,255,0.9);
+            padding: 2px 8px;
+            border-radius: 4px;
+            pointer-events: none;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        canvas {
+            width: 100%;
+            background-color: #fff;
+            border: 1px solid #ced4da;
+            border-radius: 8px;
+            cursor: crosshair;
+        }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            font-size: 0.9rem;
+            margin-top: -5px;
+        }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+        /* Experiment Info Panel */
+        .exp-info {
+            display: flex;
+            justify-content: space-around;
+            background: #e3f2fd;
+            padding: 10px;
+            border-radius: 8px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.9rem;
+            color: #0d47a1;
+        }
+
+    </style>
+</head>
+<body>
+
+    <h2>Stationary Wave Simulation</h2>
+    <p>Switch between theoretical superposition and physical experiment</p>
+
+    <div class="container">
+        
+        <!-- Controls -->
+        <div class="controls-area">
+            <!-- Row 1: Mode Switcher -->
+            <div class="row">
+                <div class="mode-switch">
+                    <button class="mode-btn active" onclick="setMode('theory')">📊 Theory View</button>
+                    <button class="mode-btn" onclick="setMode('experiment')">⚖️ Experiment (Mass)</button>
+                </div>
+            </div>
+
+            <!-- Row 2: Common Controls -->
+            <div class="row">
+                <button id="playBtn" class="action-btn" onclick="togglePlay()">⏸ Pause</button>
+                
+                <div class="slider-group">
+                    <span class="slider-label">Anim Speed:</span>
+                    <input type="range" id="speedSlider" min="0.1" max="2.0" step="0.1" value="1.0">
+                    <span class="slider-label" id="speedValue" style="min-width:30px">1.0x</span>
+                </div>
+            </div>
+
+            <!-- Row 3: Theory Specific Controls -->
+            <div class="row" id="theoryControls">
+                <span style="font-size:0.9rem; font-weight:bold; color:#666;">Snap to:</span>
+                <button class="action-btn" onclick="setTime(0)">t=0</button>
+                <button class="action-btn" onclick="setTime(0.25)">t=T/4</button>
+                <button class="action-btn" onclick="setTime(0.5)">t=T/2</button>
+            </div>
+
+            <!-- Row 4: Experiment Specific Controls -->
+            <div class="row" id="expControls" style="display:none;">
+                <div class="slider-group" style="background: #fff3cd;">
+                    <span class="slider-label">Hanging Mass (Tension):</span>
+                    <input type="range" id="massSlider" min="0.04" max="1.0" step="0.01" value="0.25">
+                    <span class="slider-label" id="massValue">0.25 kg</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 1: THEORY -->
+        <div id="theoryView" class="canvas-container visible">
+            <!-- Top: Components -->
+            <div class="canvas-wrapper">
+                <div class="label" style="color: var(--incident);">Incident (→) & Reflected (←)</div>
+                <canvas id="compCanvas" height="150"></canvas>
+            </div>
+            <!-- Bottom: Resultant -->
+            <div class="canvas-wrapper">
+                <div class="label" style="color: var(--resultant);">Resultant (Stationary Wave)</div>
+                <canvas id="resCanvas" height="150"></canvas>
+            </div>
+            <div class="legend">
+                <div class="legend-item"><div class="dot" style="background:var(--incident)"></div> Incident</div>
+                <div class="legend-item"><div class="dot" style="background:var(--reflected)"></div> Reflected</div>
+                <div class="legend-item"><div class="dot" style="background:var(--resultant)"></div> Resultant</div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: EXPERIMENT -->
+        <div id="expView" class="canvas-container">
+            <div class="exp-info">
+                <span id="tensionDisplay">Tension: High</span>
+                <span id="speedDisplay">Wave Speed: 100 m/s</span>
+                <span id="loopsDisplay">Loops: 1.0</span>
+            </div>
+            <div class="canvas-wrapper">
+                <canvas id="expCanvas" height="250"></canvas>
+            </div>
+            <div style="text-align:center; font-size:0.85rem; color:#666;">
+                <i>v = √(T/μ)</i> &nbsp;|&nbsp; Higher Mass → Higher Tension → Faster Wave → Fewer Loops
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- Setup ---
+        const compCanvas = document.getElementById('compCanvas');
+        const compCtx = compCanvas.getContext('2d');
+        const resCanvas = document.getElementById('resCanvas');
+        const resCtx = resCanvas.getContext('2d');
+        const expCanvas = document.getElementById('expCanvas');
+        const expCtx = expCanvas.getContext('2d');
+
+        const playBtn = document.getElementById('playBtn');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        const massSlider = document.getElementById('massSlider');
+        const massValue = document.getElementById('massValue');
+
+        // UI Elements
+        const theoryView = document.getElementById('theoryView');
+        const expView = document.getElementById('expView');
+        const theoryControls = document.getElementById('theoryControls');
+        const expControls = document.getElementById('expControls');
+        const modeBtns = document.querySelectorAll('.mode-btn');
+
+        // Physics State
+        let currentMode = 'theory'; // 'theory' or 'experiment'
+        let isPlaying = true;
+        let animSpeed = 1.0;
+        let time = 0;
+        
+        // Theory Constants
+        const amplitude = 35;
+        const theoryWavelength = 200;
+        const theoryPeriod = 200;
+        
+        // Experiment Constants
+        let mass = 0.25; 
+
+        // Points to label
+        const labeledPoints = [
+            { label: 'P', frac: 0.25 },
+            { label: 'Q', frac: 0.50 },
+            { label: 'R', frac: 0.75 },
+            { label: 'S', frac: 1.00 },
+            { label: 'T', frac: 1.25 },
+            { label: 'U', frac: 1.50 },
+            { label: 'V', frac: 1.75 }
+        ];
+
+        // --- Event Listeners ---
+        window.addEventListener('resize', resize);
+        
+        function resize() {
+            const containerWidth = document.querySelector('.container').clientWidth - 40;
+            [compCanvas, resCanvas, expCanvas].forEach(canvas => {
+                canvas.width = containerWidth;
+            });
+        }
+        resize();
+
+        speedSlider.addEventListener('input', (e) => {
+            animSpeed = parseFloat(e.target.value);
+            speedValue.innerText = animSpeed.toFixed(1) + "x";
+        });
+
+        massSlider.addEventListener('input', (e) => {
+            mass = parseFloat(e.target.value);
+            massValue.innerText = mass.toFixed(2) + " kg";
+            updateExpReadout();
+        });
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            playBtn.innerText = isPlaying ? "⏸ Pause" : "▶ Play";
+            playBtn.classList.toggle('paused', !isPlaying);
+        }
+
+        function setTime(fraction) {
+            time = fraction * theoryPeriod;
+            isPlaying = false;
+            playBtn.innerText = "▶ Play";
+            playBtn.classList.add('paused');
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            
+            if(mode === 'theory') {
+                theoryView.classList.add('visible');
+                expView.classList.remove('visible');
+                theoryControls.style.display = 'flex';
+                expControls.style.display = 'none';
+                modeBtns[0].classList.add('active');
+                modeBtns[1].classList.remove('active');
+            } else {
+                theoryView.classList.remove('visible');
+                expView.classList.add('visible');
+                theoryControls.style.display = 'none';
+                expControls.style.display = 'flex';
+                modeBtns[0].classList.remove('active');
+                modeBtns[1].classList.add('active');
+                updateExpReadout();
+            }
+            setTimeout(resize, 0);
+        }
+
+        function updateExpReadout() {
+            const loops = 1 / Math.sqrt(mass);
+            const tension = mass * 9.8;
+            const speed = Math.sqrt(tension) * 10; 
+
+            document.getElementById('tensionDisplay').innerText = `Tension: ${tension.toFixed(1)} N`;
+            document.getElementById('speedDisplay').innerText = `Speed: ${speed.toFixed(1)} unit/s`;
+            document.getElementById('loopsDisplay').innerText = `Loops: ${loops.toFixed(1)}`;
+        }
+
+        // --- Drawing Theory Mode ---
+        function drawTheory() {
+            const w = compCanvas.width;
+            const h = compCanvas.height;
+            const cy = h / 2;
+            const k = (2 * Math.PI) / theoryWavelength;
+            const omega = (2 * Math.PI) / theoryPeriod;
+
+            compCtx.clearRect(0, 0, w, h);
+            resCtx.clearRect(0, 0, w, h);
+            
+            drawGrid(compCtx, w, h);
+            drawGrid(resCtx, w, h);
+
+            // 1. Incident (Blue)
+            compCtx.beginPath();
+            compCtx.strokeStyle = '#00a8e8';
+            compCtx.lineWidth = 2;
+            for (let x = 0; x < w; x++) {
+                const y = cy - amplitude * Math.sin(k * x - omega * time);
+                if (x===0) compCtx.moveTo(x, y); else compCtx.lineTo(x, y);
+            }
+            compCtx.stroke();
+
+            // 2. Reflected (Red)
+            compCtx.beginPath();
+            compCtx.strokeStyle = '#e63946';
+            for (let x = 0; x < w; x++) {
+                const y = cy - amplitude * Math.sin(k * x + omega * time);
+                if (x===0) compCtx.moveTo(x, y); else compCtx.lineTo(x, y);
+            }
+            compCtx.stroke();
+
+            // 3. Resultant (Orange)
+            resCtx.beginPath();
+            resCtx.strokeStyle = '#fb8500';
+            resCtx.lineWidth = 3;
+            for (let x = 0; x < w; x++) {
+                const y1 = amplitude * Math.sin(k * x - omega * time);
+                const y2 = amplitude * Math.sin(k * x + omega * time);
+                const y = cy - (y1 + y2);
+                if (x===0) resCtx.moveTo(x, y); else resCtx.lineTo(x, y);
+            }
+            resCtx.stroke();
+            
+            // Draw Labeled Points
+            labeledPoints.forEach(pt => {
+                const px = pt.frac * theoryWavelength;
+                if(px < w) {
+                    const y1 = amplitude * Math.sin(k * px - omega * time);
+                    const y2 = amplitude * Math.sin(k * px + omega * time);
+                    const py = cy - (y1 + y2);
+                    resCtx.fillStyle = '#212529';
+                    resCtx.beginPath(); resCtx.arc(px, py, 4, 0, Math.PI*2); resCtx.fill();
+                    resCtx.font = "bold 14px Arial";
+                    resCtx.fillText(pt.label, px - 5, py - 12);
+                }
+            });
+        }
+
+        // --- Drawing Experiment Mode ---
+        function drawExperiment() {
+            const w = expCanvas.width;
+            const h = expCanvas.height;
+            if (w === 0) return;
+
+            // Geometry Config
+            const vibX = 40;
+            const pulleyX = w - 60;
+            const pulleyR = 20;
+            const stringY = h / 2; // The horizontal line level
+            
+            // Pulley Center is below the string line by radius R
+            // So string rests on top tangent
+            const pulleyCy = stringY + pulleyR;
+
+            expCtx.clearRect(0, 0, w, h);
+
+            // 1. Draw Table
+            expCtx.fillStyle = '#e9ecef';
+            expCtx.fillRect(0, pulleyCy + pulleyR + 10, w, 10); 
+            
+            // 2. Vibrator (Left)
+            expCtx.fillStyle = '#495057';
+            expCtx.fillRect(vibX - 10, stringY - 10, 20, 60); 
+            
+            // 3. Pulley (Right)
+            expCtx.beginPath();
+            expCtx.arc(pulleyX, pulleyCy, pulleyR, 0, Math.PI*2);
+            expCtx.fillStyle = '#adb5bd';
+            expCtx.fill();
+            expCtx.strokeStyle = '#495057';
+            expCtx.lineWidth = 2;
+            expCtx.stroke();
+            
+            // Axle
+            expCtx.beginPath(); expCtx.arc(pulleyX, pulleyCy, 4, 0, Math.PI*2); expCtx.fillStyle='#495057'; expCtx.fill();
+
+            // 4. Physics Calculation
+            const numLoops = 1 / Math.sqrt(mass);
+            const stringLen = pulleyX - vibX; // Distance from source to pulley tangent
+            const k = (numLoops * Math.PI) / stringLen;
+            const omega = 0.1; 
+
+            // 5. Draw String
+            expCtx.beginPath();
+            expCtx.strokeStyle = '#212529';
+            expCtx.lineWidth = 2.5;
+            
+            // Part A: Horizontal Vibrating String
+            for(let x = 0; x <= stringLen; x++) {
+                // Force node at x = stringLen (Pulley contact)
+                // We use sine which naturally has zero at k*L = n*pi
+                let yDisp = 25 * Math.sin(k * x) * Math.cos(omega * time);
+                
+                // Hard clamp at the very end to prevent floating point jitter
+                if (x === stringLen) yDisp = 0;
+
+                const drawX = vibX + x;
+                const drawY = stringY - yDisp; 
+                
+                if(x===0) expCtx.moveTo(drawX, drawY);
+                else expCtx.lineTo(drawX, drawY);
+            }
+
+            // Part B: Vertical String (Fixed)
+            // Starts from top of pulley (pulleyX, stringY)
+            expCtx.lineTo(pulleyX + pulleyR, pulleyCy); // Wrap around quarter circle? 
+            // Simplified: String goes horizontal to top tangent, then wraps 90 deg, then down.
+            // Let's draw the arc over the pulley
+            expCtx.arc(pulleyX, pulleyCy, pulleyR, 1.5 * Math.PI, 0); // Top to Right
+            
+            // Part C: Down to Mass
+            const massY = pulleyCy + 80;
+            expCtx.lineTo(pulleyX + pulleyR, massY); 
+            expCtx.stroke();
+
+            // 6. Draw Hanging Mass
+            const massSize = 20 + (mass * 30); 
+            expCtx.fillStyle = '#d63384'; 
+            expCtx.fillRect(pulleyX + pulleyR - massSize/2, massY, massSize, massSize);
+            
+            expCtx.fillStyle = '#fff';
+            expCtx.font = "10px Arial";
+            expCtx.textAlign = "center";
+            expCtx.fillText(mass.toFixed(2) + "kg", pulleyX + pulleyR, massY + massSize/2 + 4);
+            
+            // 7. Draw "Fixed" Marker (Triangle) at Pulley Contact
+            // To emphasize it's a node
+            expCtx.fillStyle = '#e03131';
+            expCtx.beginPath();
+            expCtx.moveTo(pulleyX, stringY);
+            expCtx.lineTo(pulleyX - 5, stringY - 8);
+            expCtx.lineTo(pulleyX + 5, stringY - 8);
+            expCtx.fill();
+        }
+
+        function drawGrid(ctx, w, h) {
+            ctx.strokeStyle = '#e9ecef'; ctx.lineWidth = 1;
+            for(let x=0; x<w; x+=20) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke(); }
+            for(let y=0; y<h; y+=20) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke(); }
+            ctx.strokeStyle = '#adb5bd'; ctx.setLineDash([5, 5]);
+            ctx.beginPath(); ctx.moveTo(0, h/2); ctx.lineTo(w, h/2); ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        // --- Main Loop ---
+        function animate() {
+            if (isPlaying) {
+                time += animSpeed;
+            }
+            
+            if(currentMode === 'theory') {
+                drawTheory();
+            } else {
+                drawExperiment();
+            }
+            
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+    </script>
+</body>
+</html>
